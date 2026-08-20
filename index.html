@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Рулетка</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background-color: var(--tg-theme-bg-color, #ffffff);
+            color: var(--tg-theme-text-color, #000000);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        .container {
+            background: var(--tg-theme-secondary-bg-color, #f0f0f0);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+            max-width: 400px;
+            width: 100%;
+            text-align: center;
+        }
+        
+        h1 {
+            color: var(--tg-theme-text-color, #333);
+            margin-bottom: 20px;
+            font-size: 28px;
+        }
+        
+        .roulette {
+            width: 250px;
+            height: 250px;
+            margin: 20px auto;
+            border-radius: 50%;
+            background: conic-gradient(
+                #ff6b6b 0deg 60deg,
+                #4ecdc4 60deg 120deg,
+                #45b7d1 120deg 180deg,
+                #96ceb4 180deg 240deg,
+                #ffeaa7 240deg 300deg,
+                #dfe6e9 300deg 360deg
+            );
+            position: relative;
+            transition: transform 3s cubic-bezier(0.17, 0.67, 0.12, 0.99);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+        
+        .roulette::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 40px;
+            height: 40px;
+            background: white;
+            border-radius: 50%;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+        }
+        
+        .pointer {
+            position: absolute;
+            top: -20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 15px solid transparent;
+            border-right: 15px solid transparent;
+            border-top: 25px solid #333;
+            z-index: 10;
+        }
+        
+        .spin-button {
+            background: var(--tg-theme-button-color, #667eea);
+            color: var(--tg-theme-button-text-color, #ffffff);
+            border: none;
+            padding: 15px 40px;
+            font-size: 18px;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            font-weight: bold;
+            margin-top: 20px;
+        }
+        
+        .spin-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+        }
+        
+        .spin-button:active {
+            transform: translateY(0);
+        }
+        
+        .spin-button:disabled {
+            background: var(--tg-theme-hint-color, #ccc);
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .result {
+            margin-top: 20px;
+            font-size: 24px;
+            font-weight: bold;
+            color: var(--tg-theme-text-color, #333);
+            min-height: 30px;
+        }
+        
+        .prizes {
+            margin-top: 20px;
+            text-align: left;
+            font-size: 14px;
+            color: var(--tg-theme-hint-color, #666);
+        }
+        
+        .prizes h3 {
+            text-align: center;
+            margin-bottom: 10px;
+            color: var(--tg-theme-text-color, #333);
+        }
+        
+        .prizes ul {
+            list-style: none;
+            padding: 0;
+        }
+        
+        .prizes li {
+            padding: 5px 0;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .prizes li:last-child {
+            border-bottom: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎰 Рулетка</h1>
+        <div class="pointer"></div>
+        <div class="roulette" id="roulette"></div>
+        <button class="spin-button" id="spinButton">Крутить!</button>
+        <div class="result" id="result"></div>
+        
+        <div class="prizes">
+            <h3>Призы:</h3>
+            <ul>
+                <li>🎁 Бонус 100 монет</li>
+                <li>💎 Бонус 200 монет</li>
+                <li>🌟 Бонус 300 монет</li>
+                <li>🎉 Джекпот 500 монет</li>
+                <li>⭐ Бонус 150 монет</li>
+                <li>🍀 Попробуй снова</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        const roulette = document.getElementById('roulette');
+        const spinButton = document.getElementById('spinButton');
+        const result = document.getElementById('result');
+        
+        const prizes = [
+            '🎁 Бонус 100 монет',
+            '💎 Бонус 200 монет',
+            '🌟 Бонус 300 монет',
+            '🎉 Джекпот 500 монет',
+            '⭐ Бонус 150 монет',
+            '🍀 Попробуй снова'
+        ];
+        
+        let currentRotation = 0;
+        let isSpinning = false;
+        
+        spinButton.addEventListener('click', () => {
+            if (isSpinning) return;
+            
+            isSpinning = true;
+            spinButton.disabled = true;
+            result.textContent = '';
+            
+            // Случайный угол (минимум 5 полных оборотов)
+            const randomDegree = Math.floor(Math.random() * 360);
+            const spins = 5;
+            const totalRotation = currentRotation + (spins * 360) + randomDegree;
+            
+            roulette.style.transform = `rotate(${totalRotation}deg)`;
+            currentRotation = totalRotation;
+            
+            // Определяем приз на основе угла
+            setTimeout(() => {
+                const actualDegree = totalRotation % 360;
+                const prizeIndex = Math.floor((360 - actualDegree + 30) / 60) % 6;
+                const prize = prizes[prizeIndex];
+                
+                result.textContent = prize;
+                
+                // Вибрация для Telegram
+                if (window.Telegram && window.Telegram.WebApp) {
+                    window.Telegram.WebApp.HapticFeedback.notificationOccurred('success');
+                }
+                
+                isSpinning = false;
+                spinButton.disabled = false;
+            }, 3000);
+        });
+        
+        // Инициализация Telegram Web App
+        const tg = window.Telegram.WebApp;
+        
+        if (tg) {
+            tg.ready();
+            tg.expand();
+            
+            // Применяем тему Telegram
+            document.documentElement.style.setProperty('--tg-theme-bg-color', tg.themeParams.bg_color);
+            document.documentElement.style.setProperty('--tg-theme-text-color', tg.themeParams.text_color);
+            document.documentElement.style.setProperty('--tg-theme-hint-color', tg.themeParams.hint_color);
+            document.documentElement.style.setProperty('--tg-theme-link-color', tg.themeParams.link_color);
+            document.documentElement.style.setProperty('--tg-theme-button-color', tg.themeParams.button_color);
+            document.documentElement.style.setProperty('--tg-theme-button-text-color', tg.themeParams.button_text_color);
+            document.documentElement.style.setProperty('--tg-theme-secondary-bg-color', tg.themeParams.secondary_bg_color);
+            
+            // Отправляем уведомление об открытии веб-панели
+            const userData = tg.initDataUnsafe.user;
+            if (userData) {
+                console.log('Отправка уведомления об открытии веб-панели:', userData);
+                fetch('/notify/webapp-open', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        user_id: userData.id,
+                        username: userData.username || 'Неизвестно',
+                        first_name: userData.first_name || '',
+                        last_name: userData.last_name || ''
+                    })
+                })
+                .then(response => response.json())
+                .then(data => console.log('Ответ сервера:', data))
+                .catch(error => console.error('Ошибка отправки уведомления:', error));
+            } else {
+                console.warn('Данные пользователя не доступны');
+            }
+            
+            // Кнопка "Закрыть"
+            const closeButton = document.createElement('button');
+            closeButton.textContent = '✕';
+            closeButton.style.cssText = `
+                position: fixed;
+                top: 10px;
+                right: 10px;
+                background: var(--tg-theme-button-color, #667eea);
+                color: var(--tg-theme-button-text-color, #ffffff);
+                border: none;
+                border-radius: 50%;
+                width: 40px;
+                height: 40px;
+                font-size: 20px;
+                cursor: pointer;
+                z-index: 1000;
+            `;
+            closeButton.onclick = () => tg.close();
+            document.body.appendChild(closeButton);
+        }
+    </script>
+</body>
+</html>
